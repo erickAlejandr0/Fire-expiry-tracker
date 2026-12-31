@@ -35,7 +35,8 @@ def test_totals_change_with_filters():
     assert "1 fila(s)" in app.warning[0].value
     app.multiselect[0].select("B").run()
     assert [m.value for m in app.metric] == ["0", "1", "1"]
-    assert "'=E3" in app.dataframe[-1].value["Código"].tolist()
+    listing = next(d.value for d in app.dataframe if "Código" in d.value)
+    assert "'=E3" in listing["Código"].tolist()
 
 
 def test_thousand_rows_under_three_seconds():
@@ -43,3 +44,13 @@ def test_thousand_rows_under_three_seconds():
     start = time.perf_counter()
     assert len(read_workbook("a.xlsx", content).items) == 1000
     assert time.perf_counter() - start < 3
+
+
+def test_demo_mode_can_be_entered_and_left():
+    app = AppTest.from_file("../app.py").run(timeout=30)
+    app.button[0].click().run(timeout=30)
+    assert not app.exception
+    assert "ficticios" in app.info[0].value
+    assert len(app.metric) == 3
+    app.button[0].click().run(timeout=30)
+    assert len(app.metric) == 0

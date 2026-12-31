@@ -2,11 +2,14 @@
 
 from datetime import date
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
+from src.adapters.report import build_report
 from src.core.safety import safe_cell
 from src.core.status import EXPIRED, SOON, STATUSES, VALID, days_left, filter_items, status_of
+from src.core.summary import by_month, by_site
 from src.core.validation import Result
 
 # Icono y texto: el estado no depende solo del color.
@@ -54,6 +57,41 @@ def show_issues(result: Result) -> None:
             )
 
 
+def show_charts(items, today: date) -> None:
+    # Cada gráfico tiene su tabla con las mismas cifras.
+    st.markdown("**Vencimientos en los próximos 12 meses**")
+    months = pd.DataFrame(by_month(items, today).items(), columns=["Mes", "Vencimientos"])
+    # Gráficos sin zoom: así no atrapan el desplazamiento en el celular.
+    st.altair_chart(
+        alt.Chart(months)
+        .mark_bar(color="#1D4ED8")
+        .encode(x=alt.X("Mes:N", title=None), y=alt.Y("Vencimientos:Q", axis=alt.Axis(tickMinStep=1)))
+    )
+    with st.expander("Ver como tabla"):
+        st.dataframe(months, hide_index=True)
+
+    st.markdown("**Estado por sede**")
+    sites = pd.DataFrame(
+        [{"Sede": safe_cell(site), **counts} for site, counts in by_site(items, today).items()]
+    )
+    long = sites.melt(id_vars="Sede", var_name="Estado", value_name="Registros")
+    st.altair_chart(
+        alt.Chart(long)
+        .mark_bar()
+        .encode(
+            x=alt.X("Registros:Q", axis=alt.Axis(tickMinStep=1)),
+            y=alt.Y("Sede:N", title=None),
+            color=alt.Color(
+                "Estado:N",
+                scale=alt.Scale(domain=list(STATUSES), range=["#B42318", "#C99700", "#8A94A3"]),
+                legend=alt.Legend(orient="top", title=None),
+            ),
+        )
+    )
+    with st.expander("Ver como tabla "):
+        st.dataframe(sites, hide_index=True)
+
+
 def show(result: Result, today: date) -> None:
     show_issues(result)
     if not result.items:
@@ -82,10 +120,21 @@ def show(result: Result, today: date) -> None:
     if not items:
         st.info("Ningún registro coincide con los filtros.")
         return
-    table = to_table(items, today)
-    st.dataframe(
-        table.style.map(lambda v: COLORS.get(v, ""), subset=["Estado"]),
-        hide_index=True,
-        column_config={"Vence": st.column_config.DateColumn(format="DD/MM/YYYY")},
-    )
+    listing, charts = st.tabs(["Lista", "Gráficos"])
+    with listing:
+        table = to_table(items, today)
+        st.dataframe(
+            table.style.map(lambda v: COLORS.get(v, ""), subset=["Estado"]),
+            hide_index=True,
+            column_config={"Vence": st.column_config.DateColumn(format="DD/MM/YYYY")},
+        )
+    with charts:
+        show_charts(items, today)
     st.caption(f"{len(items)} de {len(result.items)} registros. Fecha de corte: {today:%d/%m/%Y}.")
+    st.download_button(
+        "Descargar informe",
+        build_report(items, today, total=len(result.items)),
+        file_name=f"informe-vencimientos-{today:%Y-%m-%d}.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        on_click="ignore",
+    )

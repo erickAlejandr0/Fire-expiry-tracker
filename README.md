@@ -2,7 +2,7 @@
 
 Sistema de control de vencimientos de protección contra incendios.
 
-A partir de un archivo Excel, permite saber qué extintores, detectores y certificaciones están vencidos, cuáles vencen pronto y quién es responsable de cada uno, y envía recordatorios automáticos por correo.
+A partir de un archivo Excel, permite saber qué extintores, detectores y certificaciones están vencidos, cuáles vencen pronto y quién es responsable de cada uno, y descargar un informe con esa información.
 
 Está pensado para bodegas, propiedades horizontales, locales comerciales y quienes les dan mantenimiento, con Panamá como primer contexto.
 

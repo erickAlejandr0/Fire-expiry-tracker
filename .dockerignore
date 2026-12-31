@@ -1,0 +1,7 @@
+# Solo entra al contexto lo que la imagen necesita.
+*
+!app.py
+!requirements.lock
+!src
+!.streamlit/config.toml
+**/__pycache__
